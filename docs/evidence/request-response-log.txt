@@ -1,0 +1,1561 @@
+================================================================================
+SWYNEX MERN Stack Development Internship - Task 02: Build Express API
+Validation evidence: request/response log (fictional practice project)
+================================================================================
+Generated (UTC) : 2026-12-30T09:03:33.947Z
+Runtime         : Node.js v24.21.0 on win32
+API under test  : local in-process instance on an ephemeral 127.0.0.1 port
+Base path       : /api/v1
+Datastore       : fresh temporary JSON datastore seeded from data/input/practice-data.csv
+                  (24 listings) plus 6 synthetic practice users; data/db.json is not touched
+Authentication  : Bearer JWTs obtained via POST /api/v1/auth/login
+Redactions      : JWTs and the synthetic practice password are replaced in this log
+Method          : each case sends a real HTTP request over loopback and asserts its
+                  expected status, error code and key fields before logging PASS/FAIL
+Reproduce with  : npm run evidence
+================================================================================
+--------------------------------------------------------------------------------
+[T01] Normal input - Seeded customer logs in with valid credentials
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/auth/login
+  Content-Type: application/json
+  {"email":"customer.one@example.test","password":"<synthetic practice password - redacted>"}
+RESPONSE
+  200 OK
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 38265291-bc70-4863-a972-9786f6adb221
+  {
+    "data": {
+      "user": {
+        "user_id": "USR-0005",
+        "name": "Practice Customer One",
+        "email": "customer.one@example.test",
+        "role": "customer",
+        "provider_name": null,
+        "created_at": "2026-12-30T09:03:32.573Z",
+        "updated_at": "2026-12-30T09:03:32.573Z"
+      },
+      "token": "<redacted JWT, 229 characters>",
+      "token_type": "Bearer",
+      "expires_in": "1h"
+    }
+  }
+EXPECTED: 200 OK with a three-part Bearer token and the customer profile, without password data.
+OBSERVED: 200 OK; token_type=Bearer; JWT parts=3; user=USR-0005 role=customer; password fields in response=false
+CHECKS
+  [PASS] status is 200
+  [PASS] a three-part JWT is returned
+  [PASS] user is USR-0005 with role customer
+  [PASS] no password_hash or password_salt in the response
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T02] Supplied practice input - GET /services?limit=50 returns all 24 listings from practice-data.csv
+--------------------------------------------------------------------------------
+REQUEST
+  GET /api/v1/services?limit=50
+  (no request body)
+RESPONSE
+  200 OK
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: df9fbf71-04cb-4637-a152-8ef72949f636
+  {
+    "data": [
+      {
+        "listing_id": "LISTING-0001",
+        "provider": "Provider C",
+        "category": "Electronics",
+        "price": 352,
+        "status": "open",
+        "created_at": "2026-12-30T09:03:32.573Z",
+        "updated_at": "2026-12-30T09:03:32.573Z"
+      },
+      {
+        "listing_id": "LISTING-0002",
+        "provider": "Provider C",
+        "category": "Electronics",
+        "price": 331,
+        "status": "open",
+        "created_at": "2026-12-30T09:03:32.573Z",
+        "updated_at": "2026-12-30T09:03:32.573Z"
+      },
+      {
+        "listing_id": "LISTING-0003",
+        "provider": "Provider B",
+        "category": "Office",
+        "price": 388,
+        "status": "open",
+        "created_at": "2026-12-30T09:03:32.573Z",
+        "updated_at": "2026-12-30T09:03:32.573Z"
+      },
+      {
+        "listing_id": "LISTING-0004",
+        "provider": "Provider C",
+        "category": "Electronics",
+        "price": 435,
+        "status": "open",
+        "created_at": "2026-12-30T09:03:32.573Z",
+        "updated_at": "2026-12-30T09:03:32.573Z"
+      },
+      "... 20 more item(s) omitted for readability"
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 50,
+      "total": 24,
+      "total_pages": 1
+    }
+  }
+EXPECTED: 200 OK with 24 listings: open=11, pending=9, closed=4, first LISTING-0001, last LISTING-0024.
+OBSERVED: 200 OK; meta.total=24; returned=24; open=11, pending=9, closed=4; first=LISTING-0001 (Provider C, Electronics, 352, open); last=LISTING-0024
+CHECKS
+  [PASS] status is 200
+  [PASS] 24 listings returned and meta.total is 24
+  [PASS] status counts are open=11, pending=9, closed=4
+  [PASS] first listing is LISTING-0001 and last is LISTING-0024
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T03] Missing / empty input - POST /services with an empty JSON object lists every missing field
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/services
+  Authorization: Bearer <Provider A access token - redacted>
+  Content-Type: application/json
+  {}
+RESPONSE
+  400 Bad Request
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: e3426b4a-66f9-4175-b98a-acfe8c504472
+  {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Request validation failed.",
+      "details": [
+        {
+          "field": "provider",
+          "message": "provider is required."
+        },
+        {
+          "field": "category",
+          "message": "category is required."
+        },
+        {
+          "field": "price",
+          "message": "price is required."
+        },
+        {
+          "field": "status",
+          "message": "status is required."
+        }
+      ]
+    },
+    "request_id": "e3426b4a-66f9-4175-b98a-acfe8c504472"
+  }
+EXPECTED: 400 VALIDATION_ERROR with details for provider, category, price and status (listing_id is optional).
+OBSERVED: 400 Bad Request; code=VALIDATION_ERROR; message="Request validation failed."; details fields=[provider, category, price, status]; e.g. price -> "price is required."
+CHECKS
+  [PASS] status is 400
+  [PASS] code is VALIDATION_ERROR
+  [PASS] details cover provider, category, price, status
+  [PASS] message is "Request validation failed."
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T04] Constraint violation - POST /services with a negative price is rejected
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/services
+  Authorization: Bearer <Provider A access token - redacted>
+  Content-Type: application/json
+  {"provider":"Provider A","category":"Electronics","price":-10,"status":"open"}
+RESPONSE
+  400 Bad Request
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: becc98d9-0190-43e9-b8fd-9ff99ab2a137
+  {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Request validation failed.",
+      "details": [
+        {
+          "field": "price",
+          "message": "price must be between 1 and 10000 (received -10)."
+        }
+      ]
+    },
+    "request_id": "becc98d9-0190-43e9-b8fd-9ff99ab2a137"
+  }
+EXPECTED: 400 VALIDATION_ERROR; price must be between 1 and 10000 (received -10).
+OBSERVED: 400 Bad Request; code=VALIDATION_ERROR; price -> "price must be between 1 and 10000 (received -10)."
+CHECKS
+  [PASS] status is 400
+  [PASS] code is VALIDATION_ERROR
+  [PASS] price detail explains the allowed range
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T05] Wrong type - POST /services with price sent as a string ("350") is rejected
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/services
+  Authorization: Bearer <Provider A access token - redacted>
+  Content-Type: application/json
+  {"provider":"Provider A","category":"Electronics","price":"350","status":"open"}
+RESPONSE
+  400 Bad Request
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 808402d8-39ad-4135-a122-a4c23e21df2f
+  {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Request validation failed.",
+      "details": [
+        {
+          "field": "price",
+          "message": "price must be a number (received string)."
+        }
+      ]
+    },
+    "request_id": "808402d8-39ad-4135-a122-a4c23e21df2f"
+  }
+EXPECTED: 400 VALIDATION_ERROR; price must be a number (received string).
+OBSERVED: 400 Bad Request; price -> "price must be a number (received string)."
+CHECKS
+  [PASS] status is 400
+  [PASS] price detail reports the wrong type
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T06] Constraint violation - POST /services with an unknown status ("archived") is rejected
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/services
+  Authorization: Bearer <Provider A access token - redacted>
+  Content-Type: application/json
+  {"provider":"Provider A","category":"Electronics","price":120,"status":"archived"}
+RESPONSE
+  400 Bad Request
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: ae419af3-d63b-497d-906b-7b37aebb0167
+  {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Request validation failed.",
+      "details": [
+        {
+          "field": "status",
+          "message": "status must be one of: open, pending, closed."
+        }
+      ]
+    },
+    "request_id": "ae419af3-d63b-497d-906b-7b37aebb0167"
+  }
+EXPECTED: 400 VALIDATION_ERROR; status must be one of: open, pending, closed.
+OBSERVED: 400 Bad Request; status -> "status must be one of: open, pending, closed."
+CHECKS
+  [PASS] status is 400
+  [PASS] status detail lists the allowed enum values
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T07] Constraint violation - POST /services with an unknown field ("owner") is rejected
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/services
+  Authorization: Bearer <Provider A access token - redacted>
+  Content-Type: application/json
+  {"provider":"Provider A","category":"Electronics","price":120,"status":"open","owner":"me"}
+RESPONSE
+  400 Bad Request
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 6e55a4a1-2277-4090-a513-768c1182d369
+  {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Request validation failed.",
+      "details": [
+        {
+          "field": "owner",
+          "message": "Unknown field 'owner'. Allowed fields: listing_id, provider, category, price, status."
+        }
+      ]
+    },
+    "request_id": "6e55a4a1-2277-4090-a513-768c1182d369"
+  }
+EXPECTED: 400 VALIDATION_ERROR; Unknown field 'owner'. Allowed fields: listing_id, provider, category, price, status.
+OBSERVED: 400 Bad Request; owner -> "Unknown field 'owner'. Allowed fields: listing_id, provider, category, price, status."
+CHECKS
+  [PASS] status is 400
+  [PASS] unknown field is named with the allowed fields
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T08] Format violation - POST /services with a malformed listing_id ("ITEM-1") is rejected
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/services
+  Authorization: Bearer <Provider A access token - redacted>
+  Content-Type: application/json
+  {"listing_id":"ITEM-1","provider":"Provider A","category":"Electronics","price":120,"status":"open"}
+RESPONSE
+  400 Bad Request
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 0c2880c6-e2c5-4109-9851-0ec19f0cd145
+  {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Request validation failed.",
+      "details": [
+        {
+          "field": "listing_id",
+          "message": "listing_id must match LISTING-0000 (the prefix LISTING- followed by four digits)."
+        }
+      ]
+    },
+    "request_id": "0c2880c6-e2c5-4109-9851-0ec19f0cd145"
+  }
+EXPECTED: 400 VALIDATION_ERROR; listing_id must match LISTING-0000 (prefix LISTING- followed by four digits).
+OBSERVED: 400 Bad Request; listing_id -> "listing_id must match LISTING-0000 (the prefix LISTING- followed by four digits)."
+CHECKS
+  [PASS] status is 400
+  [PASS] listing_id detail explains the expected format
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T09] Uniqueness conflict - POST /services with an existing listing_id (LISTING-0001) conflicts
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/services
+  Authorization: Bearer <Provider A access token - redacted>
+  Content-Type: application/json
+  {"listing_id":"LISTING-0001","provider":"Provider A","category":"Office","price":120,"status":"open"}
+RESPONSE
+  409 Conflict
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: b764c2bf-8a02-48c7-957f-d58f2b2b974d
+  {
+    "error": {
+      "code": "CONFLICT",
+      "message": "Service listing 'LISTING-0001' already exists."
+    },
+    "request_id": "b764c2bf-8a02-48c7-957f-d58f2b2b974d"
+  }
+EXPECTED: 409 CONFLICT; Service listing 'LISTING-0001' already exists.
+OBSERVED: 409 Conflict; code=CONFLICT; message="Service listing 'LISTING-0001' already exists."
+CHECKS
+  [PASS] status is 409
+  [PASS] code is CONFLICT
+  [PASS] message names the duplicate identifier
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T10] Unauthorized access - POST /services without an Authorization header is blocked
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/services
+  Content-Type: application/json
+  {"provider":"Provider A","category":"Electronics","price":120,"status":"open"}
+RESPONSE
+  401 Unauthorized
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: f5031dfe-2003-4acb-ad3a-dc81d9a29421
+  {
+    "error": {
+      "code": "AUTH_REQUIRED",
+      "message": "Authentication required. Send an 'Authorization: Bearer <token>' header."
+    },
+    "request_id": "f5031dfe-2003-4acb-ad3a-dc81d9a29421"
+  }
+EXPECTED: 401 AUTH_REQUIRED with WWW-Authenticate: Bearer.
+OBSERVED: 401 Unauthorized; code=AUTH_REQUIRED; WWW-Authenticate=Bearer; message="Authentication required. Send an 'Authorization: Bearer <token>' header."
+CHECKS
+  [PASS] status is 401
+  [PASS] code is AUTH_REQUIRED
+  [PASS] WWW-Authenticate header is Bearer
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T11] Unauthorized access - POST /services with a tampered bearer token is blocked
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/services
+  Authorization: Bearer <tampered customer token access token - redacted>
+  Content-Type: application/json
+  {"provider":"Provider A","category":"Electronics","price":120,"status":"open"}
+RESPONSE
+  401 Unauthorized
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 0b6a62cb-1661-48fa-8373-4263409bad03
+  {
+    "error": {
+      "code": "INVALID_TOKEN",
+      "message": "Access token is invalid or has expired."
+    },
+    "request_id": "0b6a62cb-1661-48fa-8373-4263409bad03"
+  }
+EXPECTED: 401 INVALID_TOKEN; Access token is invalid or has expired.
+OBSERVED: 401 Unauthorized; code=INVALID_TOKEN; message="Access token is invalid or has expired."
+CHECKS
+  [PASS] status is 401
+  [PASS] code is INVALID_TOKEN
+  [PASS] message is the generic invalid/expired message
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T12] Forbidden role - A customer cannot create a service listing
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/services
+  Authorization: Bearer <Customer One access token - redacted>
+  Content-Type: application/json
+  {"provider":"Provider A","category":"Electronics","price":120,"status":"open"}
+RESPONSE
+  403 Forbidden
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: e827b12c-f0c7-4c68-8082-340b3d7bdc04
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "This action requires one of the following roles: provider, admin."
+    },
+    "request_id": "e827b12c-f0c7-4c68-8082-340b3d7bdc04"
+  }
+EXPECTED: 403 FORBIDDEN; the action requires one of the roles: provider, admin.
+OBSERVED: 403 Forbidden; code=FORBIDDEN; message="This action requires one of the following roles: provider, admin."
+CHECKS
+  [PASS] status is 403
+  [PASS] code is FORBIDDEN
+  [PASS] message lists the permitted roles
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T13] Ownership violation - Provider B cannot modify Provider A's listing LISTING-0008
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/services/LISTING-0008
+  Authorization: Bearer <Provider B access token - redacted>
+  Content-Type: application/json
+  {"price":1}
+RESPONSE
+  403 Forbidden
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: e679e72c-246f-4ec8-9845-cf089868674d
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "Only the provider that owns this listing or an admin can modify it."
+    },
+    "request_id": "e679e72c-246f-4ec8-9845-cf089868674d"
+  }
+EXPECTED: 403 FORBIDDEN; only the owning provider or an admin can modify the listing.
+OBSERVED: 403 Forbidden; code=FORBIDDEN; message="Only the provider that owns this listing or an admin can modify it."
+CHECKS
+  [PASS] status is 403
+  [PASS] code is FORBIDDEN
+  [PASS] message explains the ownership rule
+  [PASS] listing price is still 42 in the datastore
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T14] Owner allowed - Provider A updates their own listing LISTING-0008 (price 42 -> 50)
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/services/LISTING-0008
+  Authorization: Bearer <Provider A access token - redacted>
+  Content-Type: application/json
+  {"price":50}
+RESPONSE
+  200 OK
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 00c03b61-d6f5-464f-8b82-37215b406442
+  {
+    "data": {
+      "listing_id": "LISTING-0008",
+      "provider": "Provider A",
+      "category": "Home",
+      "price": 50,
+      "status": "open",
+      "created_at": "2026-12-30T09:03:32.573Z",
+      "updated_at": "2026-12-30T09:03:34.121Z"
+    }
+  }
+EXPECTED: 200 OK; price is 50 and provider stays Provider A.
+OBSERVED: 200 OK; listing=LISTING-0008 provider=Provider A price=50 status=open
+CHECKS
+  [PASS] status is 200
+  [PASS] price is updated to 50
+  [PASS] listing identity and provider are unchanged
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T15] Admin override - An admin updates Provider A's listing LISTING-0011 (status closed -> open)
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/services/LISTING-0011
+  Authorization: Bearer <Admin access token - redacted>
+  Content-Type: application/json
+  {"status":"open"}
+RESPONSE
+  200 OK
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: f397d8a3-0a04-47cd-8227-6088ce72e7ae
+  {
+    "data": {
+      "listing_id": "LISTING-0011",
+      "provider": "Provider A",
+      "category": "Electronics",
+      "price": 332,
+      "status": "open",
+      "created_at": "2026-12-30T09:03:32.573Z",
+      "updated_at": "2026-12-30T09:03:34.128Z"
+    }
+  }
+EXPECTED: 200 OK; status becomes open even though the admin does not own the listing.
+OBSERVED: 200 OK; listing=LISTING-0011 provider=Provider A previous status=closed -> status=open
+CHECKS
+  [PASS] status is 200
+  [PASS] status is updated to open
+  [PASS] provider remains Provider A
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T16] Ownership violation - Provider A cannot reassign their own listing LISTING-0019 to Provider B
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/services/LISTING-0019
+  Authorization: Bearer <Provider A access token - redacted>
+  Content-Type: application/json
+  {"provider":"Provider B"}
+RESPONSE
+  403 Forbidden
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 9aa8d54e-0293-4428-8308-caa4132ea535
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "Providers cannot reassign a listing to another provider."
+    },
+    "request_id": "9aa8d54e-0293-4428-8308-caa4132ea535"
+  }
+EXPECTED: 403 FORBIDDEN; providers cannot reassign a listing to another provider.
+OBSERVED: 403 Forbidden; code=FORBIDDEN; message="Providers cannot reassign a listing to another provider."
+CHECKS
+  [PASS] status is 403
+  [PASS] code is FORBIDDEN
+  [PASS] message explains the reassignment rule
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T17] Normal input - Customer One creates a booking for the open listing LISTING-0001
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/bookings
+  Authorization: Bearer <Customer One access token - redacted>
+  Content-Type: application/json
+  {"listing_id":"LISTING-0001","note":"Practice request: please confirm availability for next week."}
+RESPONSE
+  201 Created
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 80e5d95d-33c8-48ad-a622-4cd6162a1c6e
+  Location: /api/v1/bookings/BOOKING-0001
+  {
+    "data": {
+      "booking_id": "BOOKING-0001",
+      "listing_id": "LISTING-0001",
+      "customer_id": "USR-0005",
+      "provider": "Provider C",
+      "category": "Electronics",
+      "price": 352,
+      "note": "Practice request: please confirm availability for next week.",
+      "status": "pending",
+      "status_history": [
+        {
+          "status": "pending",
+          "changed_by": "USR-0005",
+          "changed_at": "2026-12-30T09:03:34.136Z"
+        }
+      ],
+      "created_at": "2026-12-30T09:03:34.136Z",
+      "updated_at": "2026-12-30T09:03:34.136Z"
+    }
+  }
+EXPECTED: 201 Created; BOOKING-0001 in status pending with provider/category/price snapshot from the listing.
+OBSERVED: 201 Created; booking=BOOKING-0001 status=pending listing=LISTING-0001 provider=Provider C category=Electronics price=352 history=[pending] Location=/api/v1/bookings/BOOKING-0001
+CHECKS
+  [PASS] status is 201
+  [PASS] booking id is BOOKING-0001 with status pending
+  [PASS] snapshot copied from listing (Provider C, Electronics, 352)
+  [PASS] status_history has the initial pending entry by USR-0005
+  [PASS] Location header points at the new booking
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T18] Normal input - Customer One creates a second booking (LISTING-0002) without a note
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/bookings
+  Authorization: Bearer <Customer One access token - redacted>
+  Content-Type: application/json
+  {"listing_id":"LISTING-0002"}
+RESPONSE
+  201 Created
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: a1cc42fd-282a-42a4-827b-c89ffefd81da
+  Location: /api/v1/bookings/BOOKING-0002
+  {
+    "data": {
+      "booking_id": "BOOKING-0002",
+      "listing_id": "LISTING-0002",
+      "customer_id": "USR-0005",
+      "provider": "Provider C",
+      "category": "Electronics",
+      "price": 331,
+      "note": null,
+      "status": "pending",
+      "status_history": [
+        {
+          "status": "pending",
+          "changed_by": "USR-0005",
+          "changed_at": "2026-12-30T09:03:34.143Z"
+        }
+      ],
+      "created_at": "2026-12-30T09:03:34.143Z",
+      "updated_at": "2026-12-30T09:03:34.143Z"
+    }
+  }
+EXPECTED: 201 Created; BOOKING-0002 in status pending with note=null (omitted optional value is not invented).
+OBSERVED: 201 Created; booking=BOOKING-0002 status=pending listing=LISTING-0002 price=331 note=null
+CHECKS
+  [PASS] status is 201
+  [PASS] booking id is BOOKING-0002 with status pending
+  [PASS] omitted note is stored as null
+  [PASS] price snapshot is 331
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T19] Conflict - Customer One cannot open a second active booking for the same listing
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/bookings
+  Authorization: Bearer <Customer One access token - redacted>
+  Content-Type: application/json
+  {"listing_id":"LISTING-0001","note":"Duplicate attempt while BOOKING-0001 is still active."}
+RESPONSE
+  409 Conflict
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 76cfbf72-0ae5-472c-90cf-b31e7494984f
+  {
+    "error": {
+      "code": "CONFLICT",
+      "message": "You already have an active booking (BOOKING-0001) for listing 'LISTING-0001'."
+    },
+    "request_id": "76cfbf72-0ae5-472c-90cf-b31e7494984f"
+  }
+EXPECTED: 409 CONFLICT; an active booking (BOOKING-0001) already exists for this listing.
+OBSERVED: 409 Conflict; code=CONFLICT; message="You already have an active booking (BOOKING-0001) for listing 'LISTING-0001'."
+CHECKS
+  [PASS] status is 409
+  [PASS] code is CONFLICT
+  [PASS] message names the existing active booking
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T20] Conflict - Customer One cannot book LISTING-0006 because its status is pending, not open
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/bookings
+  Authorization: Bearer <Customer One access token - redacted>
+  Content-Type: application/json
+  {"listing_id":"LISTING-0006"}
+RESPONSE
+  409 Conflict
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: bfd36e6c-7f93-4861-a943-ee573fc7450c
+  {
+    "error": {
+      "code": "CONFLICT",
+      "message": "Service listing 'LISTING-0006' is not open for bookings (current status: pending)."
+    },
+    "request_id": "bfd36e6c-7f93-4861-a943-ee573fc7450c"
+  }
+EXPECTED: 409 CONFLICT; listing 'LISTING-0006' is not open for bookings (current status: pending).
+OBSERVED: 409 Conflict; code=CONFLICT; message="Service listing 'LISTING-0006' is not open for bookings (current status: pending)."
+CHECKS
+  [PASS] status is 409
+  [PASS] code is CONFLICT
+  [PASS] message reports the current listing status
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T21] Forbidden role - A provider cannot create a booking request
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/bookings
+  Authorization: Bearer <Provider A access token - redacted>
+  Content-Type: application/json
+  {"listing_id":"LISTING-0003"}
+RESPONSE
+  403 Forbidden
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 7e6b0c6d-59e0-4ceb-97d8-3e5252b19575
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "This action requires one of the following roles: customer."
+    },
+    "request_id": "7e6b0c6d-59e0-4ceb-97d8-3e5252b19575"
+  }
+EXPECTED: 403 FORBIDDEN; the action requires the customer role.
+OBSERVED: 403 Forbidden; code=FORBIDDEN; message="This action requires one of the following roles: customer."
+CHECKS
+  [PASS] status is 403
+  [PASS] code is FORBIDDEN
+  [PASS] message lists customer as the required role
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T22] Forbidden action - Customer One cannot confirm their own booking BOOKING-0002
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/bookings/BOOKING-0002
+  Authorization: Bearer <Customer One access token - redacted>
+  Content-Type: application/json
+  {"status":"confirmed"}
+RESPONSE
+  403 Forbidden
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 22811c09-dc1b-4db7-9a36-633db2cd68e4
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "Customers may only cancel their own bookings (requested status 'confirmed')."
+    },
+    "request_id": "22811c09-dc1b-4db7-9a36-633db2cd68e4"
+  }
+EXPECTED: 403 FORBIDDEN; customers may only cancel their own bookings.
+OBSERVED: 403 Forbidden; code=FORBIDDEN; message="Customers may only cancel their own bookings (requested status 'confirmed')."
+CHECKS
+  [PASS] status is 403
+  [PASS] code is FORBIDDEN
+  [PASS] message limits customers to cancelling
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T23] Normal workflow - Customer One cancels their own pending booking BOOKING-0002
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/bookings/BOOKING-0002
+  Authorization: Bearer <Customer One access token - redacted>
+  Content-Type: application/json
+  {"status":"cancelled"}
+RESPONSE
+  200 OK
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: addf5f45-3aa4-449f-8c3c-5ab616a1ae6b
+  {
+    "data": {
+      "booking_id": "BOOKING-0002",
+      "listing_id": "LISTING-0002",
+      "customer_id": "USR-0005",
+      "provider": "Provider C",
+      "category": "Electronics",
+      "price": 331,
+      "note": null,
+      "status": "cancelled",
+      "status_history": [
+        {
+          "status": "pending",
+          "changed_by": "USR-0005",
+          "changed_at": "2026-12-30T09:03:34.143Z"
+        },
+        {
+          "status": "cancelled",
+          "changed_by": "USR-0005",
+          "changed_at": "2026-12-30T09:03:34.169Z"
+        }
+      ],
+      "created_at": "2026-12-30T09:03:34.143Z",
+      "updated_at": "2026-12-30T09:03:34.169Z"
+    }
+  }
+EXPECTED: 200 OK; status becomes cancelled and status_history records pending -> cancelled.
+OBSERVED: 200 OK; booking=BOOKING-0002 status=cancelled; history=[pending by USR-0005, cancelled by USR-0005]
+CHECKS
+  [PASS] status is 200
+  [PASS] booking status is cancelled
+  [PASS] history is pending -> cancelled with the customer as actor
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T24] Normal workflow - Provider C confirms the pending booking BOOKING-0001
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/bookings/BOOKING-0001
+  Authorization: Bearer <Provider C access token - redacted>
+  Content-Type: application/json
+  {"status":"confirmed"}
+RESPONSE
+  200 OK
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 5207d9f5-7a97-4253-b621-825e8e9cf26b
+  {
+    "data": {
+      "booking_id": "BOOKING-0001",
+      "listing_id": "LISTING-0001",
+      "customer_id": "USR-0005",
+      "provider": "Provider C",
+      "category": "Electronics",
+      "price": 352,
+      "note": "Practice request: please confirm availability for next week.",
+      "status": "confirmed",
+      "status_history": [
+        {
+          "status": "pending",
+          "changed_by": "USR-0005",
+          "changed_at": "2026-12-30T09:03:34.136Z"
+        },
+        {
+          "status": "confirmed",
+          "changed_by": "USR-0004",
+          "changed_at": "2026-12-30T09:03:34.176Z"
+        }
+      ],
+      "created_at": "2026-12-30T09:03:34.136Z",
+      "updated_at": "2026-12-30T09:03:34.176Z"
+    }
+  }
+EXPECTED: 200 OK; status becomes confirmed and status_history records pending -> confirmed by USR-0004.
+OBSERVED: 200 OK; booking=BOOKING-0001 status=confirmed; history=[pending by USR-0005, confirmed by USR-0004]
+CHECKS
+  [PASS] status is 200
+  [PASS] booking status is confirmed
+  [PASS] history is pending -> confirmed with USR-0004 as the second actor
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T25] Ownership violation - Customer Two cannot cancel Customer One's booking BOOKING-0001
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/bookings/BOOKING-0001
+  Authorization: Bearer <Customer Two access token - redacted>
+  Content-Type: application/json
+  {"status":"cancelled"}
+RESPONSE
+  403 Forbidden
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: e8960558-4a52-47a9-9634-b3695298d831
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "You can only change the status of your own bookings."
+    },
+    "request_id": "e8960558-4a52-47a9-9634-b3695298d831"
+  }
+EXPECTED: 403 FORBIDDEN; customers can only change the status of their own bookings.
+OBSERVED: 403 Forbidden; code=FORBIDDEN; message="You can only change the status of your own bookings."
+CHECKS
+  [PASS] status is 403
+  [PASS] code is FORBIDDEN
+  [PASS] message explains the ownership rule
+  [PASS] booking is still confirmed in the datastore
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T26] Ownership violation - Provider B cannot complete BOOKING-0001, which belongs to Provider C
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/bookings/BOOKING-0001
+  Authorization: Bearer <Provider B access token - redacted>
+  Content-Type: application/json
+  {"status":"completed"}
+RESPONSE
+  403 Forbidden
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 9843417f-9f69-430a-b14c-50629f329a50
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "You can only manage bookings addressed to your own provider account."
+    },
+    "request_id": "9843417f-9f69-430a-b14c-50629f329a50"
+  }
+EXPECTED: 403 FORBIDDEN; providers can only manage bookings addressed to their own provider account.
+OBSERVED: 403 Forbidden; code=FORBIDDEN; message="You can only manage bookings addressed to your own provider account."
+CHECKS
+  [PASS] status is 403
+  [PASS] code is FORBIDDEN
+  [PASS] message explains the provider scope
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T27] Normal workflow - Provider C completes the confirmed booking BOOKING-0001
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/bookings/BOOKING-0001
+  Authorization: Bearer <Provider C access token - redacted>
+  Content-Type: application/json
+  {"status":"completed"}
+RESPONSE
+  200 OK
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 162933d4-a043-480b-b397-a7556a03fc9b
+  {
+    "data": {
+      "booking_id": "BOOKING-0001",
+      "listing_id": "LISTING-0001",
+      "customer_id": "USR-0005",
+      "provider": "Provider C",
+      "category": "Electronics",
+      "price": 352,
+      "note": "Practice request: please confirm availability for next week.",
+      "status": "completed",
+      "status_history": [
+        {
+          "status": "pending",
+          "changed_by": "USR-0005",
+          "changed_at": "2026-12-30T09:03:34.136Z"
+        },
+        {
+          "status": "confirmed",
+          "changed_by": "USR-0004",
+          "changed_at": "2026-12-30T09:03:34.176Z"
+        },
+        {
+          "status": "completed",
+          "changed_by": "USR-0004",
+          "changed_at": "2026-12-30T09:03:34.188Z"
+        }
+      ],
+      "created_at": "2026-12-30T09:03:34.136Z",
+      "updated_at": "2026-12-30T09:03:34.188Z"
+    }
+  }
+EXPECTED: 200 OK; status becomes completed with a three-entry audit trail (pending -> confirmed -> completed).
+OBSERVED: 200 OK; booking=BOOKING-0001 status=completed; history=[pending -> confirmed -> completed]
+CHECKS
+  [PASS] status is 200
+  [PASS] booking status is completed
+  [PASS] history has three entries in order
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T28] Normal workflow - Customer Two creates a booking (BOOKING-0003) for LISTING-0003 (Provider B)
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/bookings
+  Authorization: Bearer <Customer Two access token - redacted>
+  Content-Type: application/json
+  {"listing_id":"LISTING-0003","note":"Practice request from the second customer account."}
+RESPONSE
+  201 Created
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 169e8304-08e0-4248-94ec-c2bb30434caa
+  Location: /api/v1/bookings/BOOKING-0003
+  {
+    "data": {
+      "booking_id": "BOOKING-0003",
+      "listing_id": "LISTING-0003",
+      "customer_id": "USR-0006",
+      "provider": "Provider B",
+      "category": "Office",
+      "price": 388,
+      "note": "Practice request from the second customer account.",
+      "status": "pending",
+      "status_history": [
+        {
+          "status": "pending",
+          "changed_by": "USR-0006",
+          "changed_at": "2026-12-30T09:03:34.194Z"
+        }
+      ],
+      "created_at": "2026-12-30T09:03:34.194Z",
+      "updated_at": "2026-12-30T09:03:34.194Z"
+    }
+  }
+EXPECTED: 201 Created; BOOKING-0003 in status pending, addressed to Provider B.
+OBSERVED: 201 Created; booking=BOOKING-0003 status=pending customer=USR-0006 provider=Provider B category=Office price=388
+CHECKS
+  [PASS] status is 201
+  [PASS] booking id is BOOKING-0003 with status pending
+  [PASS] booking is addressed to Provider B with price 388
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T29] Constraint violation (workflow) - Provider B cannot jump BOOKING-0003 straight from pending to completed
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/bookings/BOOKING-0003
+  Authorization: Bearer <Provider B access token - redacted>
+  Content-Type: application/json
+  {"status":"completed"}
+RESPONSE
+  409 Conflict
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: a8a89d89-5470-4930-9a2e-7666cb558441
+  {
+    "error": {
+      "code": "CONFLICT",
+      "message": "Invalid status transition from 'pending' to 'completed'. Allowed next statuses: confirmed, rejected, cancelled."
+    },
+    "request_id": "a8a89d89-5470-4930-9a2e-7666cb558441"
+  }
+EXPECTED: 409 CONFLICT; invalid transition from 'pending' to 'completed'; allowed next statuses: confirmed, rejected, cancelled.
+OBSERVED: 409 Conflict; code=CONFLICT; message="Invalid status transition from 'pending' to 'completed'. Allowed next statuses: confirmed, rejected, cancelled."
+CHECKS
+  [PASS] status is 409
+  [PASS] code is CONFLICT
+  [PASS] message lists the allowed next statuses
+  [PASS] booking is still pending in the datastore
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T30] Conflict - Provider B cannot delete LISTING-0003 while BOOKING-0003 is still pending
+--------------------------------------------------------------------------------
+REQUEST
+  DELETE /api/v1/services/LISTING-0003
+  Authorization: Bearer <Provider B access token - redacted>
+  (no request body)
+RESPONSE
+  409 Conflict
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: c8344cd3-b4ba-48d1-8540-87fb7c2b64bd
+  {
+    "error": {
+      "code": "CONFLICT",
+      "message": "Cannot delete listing 'LISTING-0003' while it has 1 active booking(s) (pending or confirmed). Cancel or complete them first."
+    },
+    "request_id": "c8344cd3-b4ba-48d1-8540-87fb7c2b64bd"
+  }
+EXPECTED: 409 CONFLICT; the listing has 1 active booking (pending or confirmed) and cannot be deleted.
+OBSERVED: 409 Conflict; code=CONFLICT; message="Cannot delete listing 'LISTING-0003' while it has 1 active booking(s) (pending or confirmed). Cancel or complete them first."
+CHECKS
+  [PASS] status is 409
+  [PASS] code is CONFLICT
+  [PASS] message states the active booking count
+  [PASS] listing still exists in the datastore
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T31] Normal workflow - Customer Two cancels their own pending booking BOOKING-0003
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/bookings/BOOKING-0003
+  Authorization: Bearer <Customer Two access token - redacted>
+  Content-Type: application/json
+  {"status":"cancelled"}
+RESPONSE
+  200 OK
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: e0ba5f45-026c-43b2-9ce5-73c5f82c9304
+  {
+    "data": {
+      "booking_id": "BOOKING-0003",
+      "listing_id": "LISTING-0003",
+      "customer_id": "USR-0006",
+      "provider": "Provider B",
+      "category": "Office",
+      "price": 388,
+      "note": "Practice request from the second customer account.",
+      "status": "cancelled",
+      "status_history": [
+        {
+          "status": "pending",
+          "changed_by": "USR-0006",
+          "changed_at": "2026-12-30T09:03:34.194Z"
+        },
+        {
+          "status": "cancelled",
+          "changed_by": "USR-0006",
+          "changed_at": "2026-12-30T09:03:34.209Z"
+        }
+      ],
+      "created_at": "2026-12-30T09:03:34.194Z",
+      "updated_at": "2026-12-30T09:03:34.209Z"
+    }
+  }
+EXPECTED: 200 OK; status becomes cancelled, so LISTING-0003 no longer has an active booking.
+OBSERVED: 200 OK; booking=BOOKING-0003 status=cancelled; history=[pending -> cancelled]
+CHECKS
+  [PASS] status is 200
+  [PASS] booking status is cancelled
+  [PASS] history is pending -> cancelled
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T32] Normal workflow - Provider B deletes LISTING-0003 now that its only booking is cancelled
+--------------------------------------------------------------------------------
+REQUEST
+  DELETE /api/v1/services/LISTING-0003
+  Authorization: Bearer <Provider B access token - redacted>
+  (no request body)
+RESPONSE
+  204 No Content
+  Content-Type: (none)
+  X-Request-Id: ca2eabde-9a9c-4c0e-9354-cdc2b5da89a3
+  (empty body)
+EXPECTED: 204 No Content; the listing is removed but BOOKING-0003 keeps its snapshot.
+OBSERVED: 204 No Content; response body length=0; listing exists=false; BOOKING-0003 snapshot price=388
+CHECKS
+  [PASS] status is 204
+  [PASS] response body is empty
+  [PASS] listing is gone from the datastore
+  [PASS] BOOKING-0003 snapshot is preserved
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T33] Constraint violation (privilege) - Self-registration with role "admin" is rejected
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/auth/register
+  Content-Type: application/json
+  {"name":"Practice Self-Made Admin","email":"selfmade.admin@example.test","password":"<synthetic practice password - redacted>","role":"admin"}
+RESPONSE
+  400 Bad Request
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 41a8c789-d863-43b4-ba58-855ac88e95be
+  {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Request validation failed.",
+      "details": [
+        {
+          "field": "role",
+          "message": "role must be one of: customer, provider (admin accounts cannot be self-registered)."
+        }
+      ]
+    },
+    "request_id": "41a8c789-d863-43b4-ba58-855ac88e95be"
+  }
+EXPECTED: 400 VALIDATION_ERROR; role must be one of: customer, provider (admin accounts cannot be self-registered).
+OBSERVED: 400 Bad Request; role -> "role must be one of: customer, provider (admin accounts cannot be self-registered)."
+CHECKS
+  [PASS] status is 400
+  [PASS] role detail limits self-registration to customer or provider
+  [PASS] no new user was created
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T34] Normal input - Self-registration of a valid customer account succeeds
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/auth/register
+  Content-Type: application/json
+  {"name":"Practice Customer Three","email":"customer.three@example.test","password":"<synthetic practice password - redacted>","role":"customer"}
+RESPONSE
+  201 Created
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 33cec076-c497-4a5c-8210-d82928fe29c4
+  {
+    "data": {
+      "user": {
+        "user_id": "USR-0007",
+        "name": "Practice Customer Three",
+        "email": "customer.three@example.test",
+        "role": "customer",
+        "provider_name": null,
+        "created_at": "2026-12-30T09:03:34.224Z",
+        "updated_at": "2026-12-30T09:03:34.224Z"
+      },
+      "token": "<redacted JWT, 229 characters>",
+      "token_type": "Bearer",
+      "expires_in": "1h"
+    }
+  }
+EXPECTED: 201 Created; new user USR-0007 with role customer and a usable bearer token is returned.
+OBSERVED: 201 Created; user=USR-0007 role=customer email=customer.three@example.test; token returned=true; password fields present=false
+CHECKS
+  [PASS] status is 201
+  [PASS] user is USR-0007 with role customer
+  [PASS] a three-part token is returned
+  [PASS] no password fields are returned
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T35] Privilege escalation attempt - Customer One cannot change their own role to admin
+--------------------------------------------------------------------------------
+REQUEST
+  PATCH /api/v1/users/USR-0005
+  Authorization: Bearer <Customer One access token - redacted>
+  Content-Type: application/json
+  {"role":"admin"}
+RESPONSE
+  403 Forbidden
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: f8099076-61cf-4780-9b5a-3dbc66252989
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "Only admins can change role or provider_name."
+    },
+    "request_id": "f8099076-61cf-4780-9b5a-3dbc66252989"
+  }
+EXPECTED: 403 FORBIDDEN; only admins can change role or provider_name.
+OBSERVED: 403 Forbidden; code=FORBIDDEN; message="Only admins can change role or provider_name."; USR-0005 role in datastore=customer
+CHECKS
+  [PASS] status is 403
+  [PASS] code is FORBIDDEN
+  [PASS] role is unchanged in the datastore
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T36] Admin access - Admin lists all users after the new registration
+--------------------------------------------------------------------------------
+REQUEST
+  GET /api/v1/users?limit=50
+  Authorization: Bearer <Admin access token - redacted>
+  (no request body)
+RESPONSE
+  200 OK
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 2afd2a30-1f5b-469f-a27b-9124730956c9
+  {
+    "data": [
+      {
+        "user_id": "USR-0001",
+        "name": "Practice Admin",
+        "email": "admin@example.test",
+        "role": "admin",
+        "provider_name": null,
+        "created_at": "2026-12-30T09:03:32.573Z",
+        "updated_at": "2026-12-30T09:03:32.573Z"
+      },
+      {
+        "user_id": "USR-0002",
+        "name": "Practice Provider A",
+        "email": "provider.a@example.test",
+        "role": "provider",
+        "provider_name": "Provider A",
+        "created_at": "2026-12-30T09:03:32.573Z",
+        "updated_at": "2026-12-30T09:03:32.573Z"
+      },
+      {
+        "user_id": "USR-0003",
+        "name": "Practice Provider B",
+        "email": "provider.b@example.test",
+        "role": "provider",
+        "provider_name": "Provider B",
+        "created_at": "2026-12-30T09:03:32.573Z",
+        "updated_at": "2026-12-30T09:03:32.573Z"
+      },
+      {
+        "user_id": "USR-0004",
+        "name": "Practice Provider C",
+        "email": "provider.c@example.test",
+        "role": "provider",
+        "provider_name": "Provider C",
+        "created_at": "2026-12-30T09:03:32.573Z",
+        "updated_at": "2026-12-30T09:03:32.573Z"
+      },
+      "... 3 more item(s) omitted for readability"
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 50,
+      "total": 7,
+      "total_pages": 1
+    }
+  }
+EXPECTED: 200 OK with 7 users (1 admin, 3 providers, 3 customers), no password hashes or salts.
+OBSERVED: 200 OK; meta.total=7; users=7; admin=1, provider=3, customer=3; password fields present=false
+CHECKS
+  [PASS] status is 200
+  [PASS] 7 users returned (1 admin, 3 providers, 3 customers)
+  [PASS] no password_hash or password_salt in the response
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T37] Forbidden role - A customer cannot list users
+--------------------------------------------------------------------------------
+REQUEST
+  GET /api/v1/users
+  Authorization: Bearer <Customer One access token - redacted>
+  (no request body)
+RESPONSE
+  403 Forbidden
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: dafd22e5-711b-4ba2-bcab-8b376865d062
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "This action requires one of the following roles: admin."
+    },
+    "request_id": "dafd22e5-711b-4ba2-bcab-8b376865d062"
+  }
+EXPECTED: 403 FORBIDDEN; the action requires the admin role.
+OBSERVED: 403 Forbidden; code=FORBIDDEN; message="This action requires one of the following roles: admin."
+CHECKS
+  [PASS] status is 403
+  [PASS] code is FORBIDDEN
+  [PASS] message lists admin as the required role
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T38] Authentication failure - Login with a wrong password returns a generic 401
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/auth/login
+  Content-Type: application/json
+  {"email":"customer.one@example.test","password":"<synthetic practice password - redacted>"}
+RESPONSE
+  401 Unauthorized
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 05a443a6-8aaa-48f3-90a6-ce60036dfe7e
+  {
+    "error": {
+      "code": "INVALID_CREDENTIALS",
+      "message": "Invalid email or password."
+    },
+    "request_id": "05a443a6-8aaa-48f3-90a6-ce60036dfe7e"
+  }
+EXPECTED: 401 INVALID_CREDENTIALS; Invalid email or password.
+OBSERVED: 401 Unauthorized; code=INVALID_CREDENTIALS; message="Invalid email or password."
+CHECKS
+  [PASS] status is 401
+  [PASS] code is INVALID_CREDENTIALS
+  [PASS] message does not reveal whether the email exists
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T39] Malformed input - Malformed JSON is rejected before any validation runs
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/auth/login
+  Content-Type: application/json
+  {"email": "customer.one@example.test", 
+RESPONSE
+  400 Bad Request
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 58aec02d-50b8-4513-8fd8-dd5f27eed203
+  {
+    "error": {
+      "code": "INVALID_JSON",
+      "message": "Request body contains malformed JSON."
+    },
+    "request_id": "58aec02d-50b8-4513-8fd8-dd5f27eed203"
+  }
+EXPECTED: 400 INVALID_JSON; Request body contains malformed JSON.
+OBSERVED: 400 Bad Request; code=INVALID_JSON; message="Request body contains malformed JSON."
+CHECKS
+  [PASS] status is 400
+  [PASS] code is INVALID_JSON
+  [PASS] message explains the malformed JSON body
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T40] Unsupported input - A request with Content-Type text/plain is rejected with 415
+--------------------------------------------------------------------------------
+REQUEST
+  POST /api/v1/auth/login
+  Content-Type: text/plain
+  email=customer.one@example.test&password=something
+RESPONSE
+  415 Unsupported Media Type
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 9b55e257-1cec-487f-a655-03799cf9d926
+  {
+    "error": {
+      "code": "UNSUPPORTED_MEDIA_TYPE",
+      "message": "Content-Type must be application/json for requests with a body."
+    },
+    "request_id": "9b55e257-1cec-487f-a655-03799cf9d926"
+  }
+EXPECTED: 415 UNSUPPORTED_MEDIA_TYPE; Content-Type must be application/json for requests with a body.
+OBSERVED: 415 Unsupported Media Type; code=UNSUPPORTED_MEDIA_TYPE; message="Content-Type must be application/json for requests with a body."
+CHECKS
+  [PASS] status is 415
+  [PASS] code is UNSUPPORTED_MEDIA_TYPE
+  [PASS] message states the required Content-Type
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T41] Constraint violation (query) - GET /services with an invalid status filter (?status=archived) is rejected
+--------------------------------------------------------------------------------
+REQUEST
+  GET /api/v1/services?status=archived
+  (no request body)
+RESPONSE
+  400 Bad Request
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 480298d5-6549-4b14-963b-064f8d3fc113
+  {
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Query parameter validation failed.",
+      "details": [
+        {
+          "field": "status",
+          "message": "status must be one of: open, pending, closed."
+        }
+      ]
+    },
+    "request_id": "480298d5-6549-4b14-963b-064f8d3fc113"
+  }
+EXPECTED: 400 VALIDATION_ERROR; status must be one of: open, pending, closed.
+OBSERVED: 400 Bad Request; code=VALIDATION_ERROR; message="Query parameter validation failed."; status -> "status must be one of: open, pending, closed."
+CHECKS
+  [PASS] status is 400
+  [PASS] code is VALIDATION_ERROR
+  [PASS] status detail lists the allowed enum values
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T42] Not found - GET /services/LISTING-9999 (well-formed but unknown) returns 404
+--------------------------------------------------------------------------------
+REQUEST
+  GET /api/v1/services/LISTING-9999
+  (no request body)
+RESPONSE
+  404 Not Found
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 121479b8-3315-4e75-97b0-5efef07442c1
+  {
+    "error": {
+      "code": "NOT_FOUND",
+      "message": "Service listing 'LISTING-9999' was not found."
+    },
+    "request_id": "121479b8-3315-4e75-97b0-5efef07442c1"
+  }
+EXPECTED: 404 NOT_FOUND; Service listing 'LISTING-9999' was not found.
+OBSERVED: 404 Not Found; code=NOT_FOUND; message="Service listing 'LISTING-9999' was not found."
+CHECKS
+  [PASS] status is 404
+  [PASS] code is NOT_FOUND
+  [PASS] message names the missing listing
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T43] Not found - GET /api/v1/unknown (unknown route) returns a JSON 404
+--------------------------------------------------------------------------------
+REQUEST
+  GET /api/v1/unknown
+  (no request body)
+RESPONSE
+  404 Not Found
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: 089f0c2d-8b68-4055-93f1-a51dd4284c7d
+  {
+    "error": {
+      "code": "NOT_FOUND",
+      "message": "Route GET /api/v1/unknown was not found."
+    },
+    "request_id": "089f0c2d-8b68-4055-93f1-a51dd4284c7d"
+  }
+EXPECTED: 404 NOT_FOUND; Route GET /api/v1/unknown was not found.
+OBSERVED: 404 Not Found; code=NOT_FOUND; message="Route GET /api/v1/unknown was not found."
+CHECKS
+  [PASS] status is 404
+  [PASS] code is NOT_FOUND
+  [PASS] message names the method and path
+RESULT  : PASS
+
+--------------------------------------------------------------------------------
+[T44] Final audit check - Admin lists all bookings after the workflow: audit trail and snapshot remain intact
+--------------------------------------------------------------------------------
+REQUEST
+  GET /api/v1/bookings?limit=50
+  Authorization: Bearer <Admin access token - redacted>
+  (no request body)
+RESPONSE
+  200 OK
+  Content-Type: application/json; charset=utf-8
+  X-Request-Id: ffa16eff-974a-4b5f-92e8-8526f9d9bc0b
+  {
+    "data": [
+      {
+        "booking_id": "BOOKING-0001",
+        "listing_id": "LISTING-0001",
+        "customer_id": "USR-0005",
+        "provider": "Provider C",
+        "category": "Electronics",
+        "price": 352,
+        "note": "Practice request: please confirm availability for next week.",
+        "status": "completed",
+        "status_history": [
+          {
+            "status": "pending",
+            "changed_by": "USR-0005",
+            "changed_at": "2026-12-30T09:03:34.136Z"
+          },
+          {
+            "status": "confirmed",
+            "changed_by": "USR-0004",
+            "changed_at": "2026-12-30T09:03:34.176Z"
+          },
+          {
+            "status": "completed",
+            "changed_by": "USR-0004",
+            "changed_at": "2026-12-30T09:03:34.188Z"
+          }
+        ],
+        "created_at": "2026-12-30T09:03:34.136Z",
+        "updated_at": "2026-12-30T09:03:34.188Z"
+      },
+      {
+        "booking_id": "BOOKING-0002",
+        "listing_id": "LISTING-0002",
+        "customer_id": "USR-0005",
+        "provider": "Provider C",
+        "category": "Electronics",
+        "price": 331,
+        "note": null,
+        "status": "cancelled",
+        "status_history": [
+          {
+            "status": "pending",
+            "changed_by": "USR-0005",
+            "changed_at": "2026-12-30T09:03:34.143Z"
+          },
+          {
+            "status": "cancelled",
+            "changed_by": "USR-0005",
+            "changed_at": "2026-12-30T09:03:34.169Z"
+          }
+        ],
+        "created_at": "2026-12-30T09:03:34.143Z",
+        "updated_at": "2026-12-30T09:03:34.169Z"
+      },
+      {
+        "booking_id": "BOOKING-0003",
+        "listing_id": "LISTING-0003",
+        "customer_id": "USR-0006",
+        "provider": "Provider B",
+        "category": "Office",
+        "price": 388,
+        "note": "Practice request from the second customer account.",
+        "status": "cancelled",
+        "status_history": [
+          {
+            "status": "pending",
+            "changed_by": "USR-0006",
+            "changed_at": "2026-12-30T09:03:34.194Z"
+          },
+          {
+            "status": "cancelled",
+            "changed_by": "USR-0006",
+            "changed_at": "2026-12-30T09:03:34.209Z"
+          }
+        ],
+        "created_at": "2026-12-30T09:03:34.194Z",
+        "updated_at": "2026-12-30T09:03:34.209Z"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 50,
+      "total": 3,
+      "total_pages": 1
+    }
+  }
+EXPECTED: 200 OK with 3 bookings: BOOKING-0001 completed, BOOKING-0002 cancelled, BOOKING-0003 cancelled (snapshot kept after its listing was deleted).
+OBSERVED: 200 OK; meta.total=3; BOOKING-0001:completed, BOOKING-0002:cancelled, BOOKING-0003:cancelled; BOOKING-0003 snapshot: listing=LISTING-0003, provider=Provider B, price=388; BOOKING-0001 history=[pending -> confirmed -> completed]
+CHECKS
+  [PASS] status is 200
+  [PASS] exactly 3 bookings exist with the expected final statuses
+  [PASS] BOOKING-0003 keeps its listing snapshot after LISTING-0003 was deleted
+  [PASS] BOOKING-0001 keeps its three-step history
+RESULT  : PASS
+================================================================================
+SUMMARY: 44/44 cases passed (141 individual checks)
+================================================================================
